@@ -18,13 +18,13 @@ This repository holds one PHAL plugin. It puts installed `opm.agents.toolbox` pl
 uv venv
 uv pip install --python .venv/bin/python --prerelease=allow -e '.[test]'
 .venv/bin/python -m pytest test
-ruff check .
+uvx ruff check .
 python3 docs/check_examples.py
 ```
 
 - `.github/workflows/build-tests.yml` installs the `test` extra and runs `pytest` on `test`.
 - `.github/workflows/coverage.yml` measures `ovos_phal_plugin_tools` over `test/`, with no minimum.
-- `.github/workflows/lint.yml` runs ruff. Its result does not block a merge.
+- `.github/workflows/lint.yml` runs ruff and actionlint. A ruff finding does not fail the job. An actionlint finding in a workflow file fails it. The shared workflow pins the ruff release, so a local result can differ.
 - `.github/workflows/opm-check.yml` checks the plugin entry point.
 
 ## Rules

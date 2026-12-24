@@ -78,7 +78,7 @@ The configuration of a toolbox is the block with its entry point name, in `PHAL.
 | `discover_tools()` raises an exception while the object starts. | The toolbox loads with no tools. |
 | Two toolboxes have a tool with the same name. | `get` and `invoke` use the toolbox that loads last. The log has a `tool name collision` warning. |
 
-`ovos.tools.list` shows both entries of a duplicate name. [Issue 14](https://github.com/OpenVoiceOS/ovos-PHAL-plugin-tools/issues/14) tracks this limit. Give each tool a specific name. To call the tool of one toolbox, use its [toolbox topic](bus-messages.md#toolbox-topics).
+`ovos.tools.list` shows both entries of a duplicate name. `get` and `invoke` give no error for a duplicate name. [Issue 14](https://github.com/OpenVoiceOS/ovos-PHAL-plugin-tools/issues/14) tracks this limit. Give each tool a specific name. To call the tool of one toolbox, use its [toolbox topic](bus-messages.md#toolbox-topics).
 
 ## Add a toolbox while the service runs
 

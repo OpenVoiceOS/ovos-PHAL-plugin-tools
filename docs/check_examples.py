@@ -57,6 +57,12 @@ for topic, handler in topics.items():
     body = section(MESSAGES, f"`{topic}`")
     compare(f"{topic} reply fields", rows(body, "Reply field"), replies)
     compare(f"{topic} request fields", rows(body, "Request field"), requests)
+    cell = re.search(rf"^\| `{re.escape(topic)}` \|([^|]*)\|", README, re.M)[1]
+    compare(f"{topic} request data in README.md", set(re.findall(r"`(\w+)`", cell)), requests)
+    if topic == "ovos.tools.get":
+        # a list entry has the keys of a `get` reply
+        entry = section(MESSAGES, "`ovos.tools.list`")
+        compare("ovos.tools.list entry keys", set(re.findall(r"^- `(\w+)`:", entry, re.M)), replies - {"error"})
 
 strings = [ast.unparse(n)[2:-1] if isinstance(n, ast.JoinedStr) else n.value
            for n in ast.walk(SOURCE)
@@ -83,6 +89,16 @@ compare("example config key", toolbox_name in config["ovos-phal-plugin-tools"], 
 tools = [k.value.value for k in keywords if k.arg == "name"]
 invoke = re.search(r'"ovos\.tools\.invoke", \{"name": "(\w+)"', blocks(README, "python")[0])
 compare("tool that the README example calls", [invoke[1]], tools)
+
+# the example `add` tool returns the sum of its arguments
+args = json.loads(re.search(r'"args": (\{[^}]*\})', blocks(README, "python")[0])[1])
+(output,) = [n for n in example.body if isinstance(n, ast.ClassDef) and n.name == "AddOutput"]
+added = {"name": invoke[1], "result": {output.body[0].target.id: sum(args.values())}}
+success, unknown = [json.loads(b) for b in blocks(MESSAGES, "json")]
+compare("reply in README.md", ast.literal_eval(blocks(README, "text")[0]), added)
+compare("reply in bus-messages.md", success, added)
+compare("unknown tool reply", unknown,
+        {"name": unknown["name"], "error": f"Unknown tool: '{unknown['name']}'"})
 
 for failure in failures:
     print("FAIL", failure)
