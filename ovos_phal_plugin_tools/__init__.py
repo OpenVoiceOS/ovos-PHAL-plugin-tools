@@ -11,7 +11,7 @@
 # limitations under the License.
 from __future__ import annotations
 
-from typing import Any, Dict, Optional, Type
+from typing import Any, Dict, List, Optional, Type
 
 from ovos_plugin_manager.phal import PHALPlugin
 from ovos_plugin_manager.persona import find_toolbox_plugins
@@ -82,6 +82,11 @@ class OVOSToolsPHALPlugin(PHALPlugin):
             except Exception as e:
                 LOG.exception(f"[ovos-phal-plugin-tools] failed to load toolbox '{ep_name}' ({cls}): {e}")
 
+    def _list_tools(self) -> List[Dict[str, Any]]:
+        return [{**entry, "toolbox_id": tb.toolbox_id}
+                for tb in self._toolboxes.values()
+                for entry in tb.tool_json_list]
+
     def _register_bus_handlers(self) -> None:
         self.bus.on("ovos.tools.list", self.handle_tools_list)
         self.bus.on("ovos.tools.get", self.handle_tools_get)
@@ -112,11 +117,7 @@ class OVOSToolsPHALPlugin(PHALPlugin):
                 ]
             }
         """
-        tools = []
-        for tb in self._toolboxes.values():
-            for entry in tb.tool_json_list:
-                tools.append({**entry, "toolbox_id": tb.toolbox_id})
-        self.bus.emit(message.response({"tools": tools}))
+        self.bus.emit(message.response({"tools": self._list_tools()}))
 
     def handle_tools_get(self, message: Message) -> None:
         """Reply to ``ovos.tools.get`` with a single tool's schema.
@@ -210,8 +211,12 @@ class OVOSToolsPHALPlugin(PHALPlugin):
 
         Response payload::
 
-            {"loaded": ["math_tools", ...], "total_tools": 3}
+            {"loaded": ["math_tools", ...], "total_tools": 3, "tools": [...]}
+
+        ``tools`` has the format of ``ovos.tools.list.response``.
         """
+        for tb in self._toolboxes.values():
+            tb.unbind()
         self._toolboxes.clear()
         self._tool_registry.clear()
         self._load_toolboxes()
@@ -219,4 +224,5 @@ class OVOSToolsPHALPlugin(PHALPlugin):
         self.bus.emit(message.response({
             "loaded": list(self._toolboxes.keys()),
             "total_tools": total_tools,
+            "tools": self._list_tools(),
         }))

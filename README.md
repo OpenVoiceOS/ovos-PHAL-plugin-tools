@@ -181,6 +181,7 @@ install new toolbox plugins at runtime.
 |-------|------|-------------|
 | `loaded` | `list[str]` | Toolbox entry-point names now loaded |
 | `total_tools` | `int` | Total number of tools across all toolboxes |
+| `tools` | `list` | The tools, in the format of `ovos.tools.list.response` |
 
 ---
 
