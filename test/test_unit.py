@@ -352,6 +352,57 @@ class TestHandleToolsReload(unittest.TestCase):
         self.assertEqual(data["total_tools"], 1)
         self.assertIn("add", plugin._tool_registry)
 
+    def test_a_call_after_a_reload_runs_the_tool_once(self):
+        calls = []
+
+        class Counting(MathToolBox):
+            def discover_tools(self):
+                tool = super().discover_tools()[0]
+
+                def count(args):
+                    calls.append(args)
+                    return _add_logic(args)
+
+                return [AgentTool(name="add", description="", argument_schema=AddArgs,
+                                  output_schema=AddOutput, tool_call=count)]
+
+        plugin, bus = _make_plugin({"math_tools": Counting})
+        answers = []
+        bus.on("ovos.persona.tools.call.response", answers.append)
+        with patch("ovos_phal_plugin_tools.find_toolbox_plugins",
+                   return_value={"math_tools": Counting}):
+            bus.emit(Message("ovos.tools.reload"))
+            bus.emit(Message("ovos.tools.reload"))
+        bus.emit(Message("ovos.persona.tools.call",
+                         {"toolbox_id": "math_tools", "name": "add",
+                          "kwargs": {"a": 1, "b": 2}}))
+        self.assertEqual(len(answers), 1)
+        self.assertEqual(len(calls), 1)
+
+    def test_a_removed_toolbox_stops_to_answer(self):
+        plugin, bus = _make_plugin({"math_tools": MathToolBox})
+        answers = []
+        bus.on("ovos.persona.tools.discover.response", answers.append)
+        bus.emit(Message("ovos.persona.tools.discover"))
+        self.assertEqual(len(answers), 1)
+        with patch("ovos_phal_plugin_tools.find_toolbox_plugins", return_value={}):
+            bus.emit(Message("ovos.tools.reload"))
+        bus.emit(Message("ovos.persona.tools.discover"))
+        self.assertEqual(len(answers), 1)
+
+    def test_the_answer_of_a_reload_has_the_tool_list(self):
+        """OVOS-TOOLS-1 section 5: the list after every toolbox refreshed."""
+        plugin, bus = _make_plugin({"math_tools": MathToolBox})
+        reloaded, listed = [], []
+        bus.on("ovos.tools.reload.response", reloaded.append)
+        bus.on("ovos.tools.list.response", listed.append)
+        with patch("ovos_phal_plugin_tools.find_toolbox_plugins",
+                   return_value={"math_tools": MathToolBox}):
+            bus.emit(Message("ovos.tools.reload"))
+        bus.emit(Message("ovos.tools.list"))
+        self.assertEqual([t["name"] for t in reloaded[0].data["tools"]], ["add"])
+        self.assertEqual(reloaded[0].data["tools"], listed[0].data["tools"])
+
 
 if __name__ == "__main__":
     unittest.main()
